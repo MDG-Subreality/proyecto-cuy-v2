@@ -13,7 +13,7 @@ const firebaseConfig = {
 };
 
 export const isFirebaseReady = () =>
-  Boolean(firebaseConfig.apiKey && firebaseConfig.apiKey !== "AIzaSyAB4IREG4tEQ9I0DvbPdjkdZOH4CDepuM8");
+  Boolean(firebaseConfig.apiKey && firebaseConfig.apiKey !== "TU_API_KEY");
 
 let appInstance = null;
 let authInstance = null;
