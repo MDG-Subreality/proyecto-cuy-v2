@@ -122,8 +122,11 @@ export function renderDashboardView(container) {
         name: subNameInput.value,
         color: colorSelect.value
       });
+      selectedSubjectId = created.id;
       store.setState({ selectedSubjectId: created.id });
       subNameInput.value = "";
+      renderSubjectList();
+      renderTasksPanel();
       showToast("Materia agregada", "success");
     } catch (err) {
       console.error("[Proyecto Cuy] Error creando materia:", err);
@@ -137,13 +140,22 @@ export function renderDashboardView(container) {
 
   const subList = document.createElement("div");
   subList.className = "item-list";
+  subjectsCard.appendChild(subList);
 
-  if (subjects.length === 0) {
-    const emptySub = document.createElement("p");
-    emptySub.className = "field-label";
-    emptySub.textContent = "Aún no tienes materias registradas. Crea una para empezar.";
-    subList.appendChild(emptySub);
-  } else {
+  const tasksCard = document.createElement("section");
+  tasksCard.className = "card form-stack";
+
+  function renderSubjectList() {
+    subList.innerHTML = "";
+
+    if (subjects.length === 0) {
+      const emptySub = document.createElement("p");
+      emptySub.className = "field-label";
+      emptySub.textContent = "Aún no tienes materias registradas. Crea una para empezar.";
+      subList.appendChild(emptySub);
+      return;
+    }
+
     subjects.forEach((subject) => {
       const subStats = computeSubjectProgress(subject.id, tasks);
       const isSelected = subject.id === selectedSubjectId;
@@ -155,7 +167,10 @@ export function renderDashboardView(container) {
       selectBtn.type = "button";
       selectBtn.className = "subject-select-btn";
       selectBtn.onclick = () => {
+        selectedSubjectId = subject.id;
         store.setState({ selectedSubjectId: subject.id });
+        renderSubjectList();
+        renderTasksPanel();
       };
 
       const dot = document.createElement("span");
@@ -208,6 +223,7 @@ export function renderDashboardView(container) {
         try {
           await deleteSubject(user.uid, subject.id, tasks, tasks);
           if (selectedSubjectId === subject.id) {
+            selectedSubjectId = null;
             store.setState({ selectedSubjectId: null });
           }
           showToast("Materia eliminada y avance recalculado", "info");
@@ -223,23 +239,23 @@ export function renderDashboardView(container) {
     });
   }
 
-  subjectsCard.appendChild(subList);
+  function renderTasksPanel() {
+    clearCountdownInterval();
+    tasksCard.innerHTML = "";
 
-  // --- Columna Tareas ---
-  const tasksCard = document.createElement("section");
-  tasksCard.className = "card form-stack";
+    const activeSubject = subjects.find((s) => s.id === selectedSubjectId) || null;
+    const liveTimerUpdaters = [];
 
-  const activeSubject = subjects.find((s) => s.id === selectedSubjectId) || null;
-  const liveTimerUpdaters = [];
+    if (!activeSubject) {
+      tasksCard.innerHTML = `
+        <h3 style="margin: 0;">Tareas y temporizador</h3>
+        <p class="field-label" style="margin: 0;">
+          Selecciona o crea una materia a la izquierda para agregar tareas y temporizadores.
+        </p>
+      `;
+      return;
+    }
 
-  if (!activeSubject) {
-    tasksCard.innerHTML = `
-      <h3 style="margin: 0;">Tareas y tiempo límite</h3>
-      <p class="field-label" style="margin: 0;">
-        Selecciona o crea una materia a la izquierda para agregar tareas y tiempos límite.
-      </p>
-    `;
-  } else {
     const subStats = computeSubjectProgress(activeSubject.id, tasks);
     const subjectTasks = tasks.filter((t) => t.subjectId === activeSubject.id);
 
@@ -275,8 +291,8 @@ export function renderDashboardView(container) {
     timerMinsInput.type = "number";
     timerMinsInput.min = "1";
     timerMinsInput.max = "720";
-    timerMinsInput.placeholder = "Tiempo límite (min)";
-    timerMinsInput.title = "Minutos límite (opcional; si vence se marca en rojo y al completar queda en amarillo)";
+    timerMinsInput.placeholder = "Temporizador (min)";
+    timerMinsInput.title = "Minutos del temporizador (opcional)";
 
     const addTaskBtn = document.createElement("button");
     addTaskBtn.type = "submit";
@@ -300,7 +316,7 @@ export function renderDashboardView(container) {
         );
         taskInput.value = "";
         timerMinsInput.value = "";
-        showToast(hadLimit ? "Tarea agregada con cronómetro" : "Tarea agregada", "success");
+        showToast(hadLimit ? "Tarea agregada con temporizador" : "Tarea agregada", "success");
       } catch (err) {
         console.error("[Proyecto Cuy] Error creando tarea:", err);
         showToast(err?.message || "No se pudo agregar la tarea", "danger");
@@ -378,6 +394,10 @@ export function renderDashboardView(container) {
 
         if (!task.timer || !task.timer.hasLimit) {
           if (!task.completed) {
+            const quickLabel = document.createElement("span");
+            quickLabel.className = "field-label";
+            quickLabel.textContent = "Temporizador:";
+
             const quickMins = document.createElement("input");
             quickMins.type = "number";
             quickMins.min = "1";
@@ -388,20 +408,20 @@ export function renderDashboardView(container) {
             const startBtn = document.createElement("button");
             startBtn.type = "button";
             startBtn.className = "btn btn-sm";
-            startBtn.textContent = "Iniciar tiempo";
+            startBtn.textContent = "Iniciar temporizador";
 
             startBtn.onclick = async () => {
               startBtn.disabled = true;
               try {
                 await startTaskTimer(user.uid, task, quickMins.value);
-                showToast("Cronómetro iniciado", "info");
+                showToast("Temporizador iniciado", "info");
               } catch (err) {
-                showToast(err?.message || "No se pudo iniciar el tiempo", "danger");
+                showToast(err?.message || "No se pudo iniciar el temporizador", "danger");
                 startBtn.disabled = false;
               }
             };
 
-            timerBar.append(quickMins, startBtn);
+            timerBar.append(quickLabel, quickMins, startBtn);
             row.appendChild(timerBar);
           }
         } else {
@@ -453,7 +473,7 @@ export function renderDashboardView(container) {
             }
 
             badge.className = "timer-pill is-active";
-            badge.textContent = `Límite (${state.durationMinutes}m)`;
+            badge.textContent = `Temporizador (${state.durationMinutes}m)`;
             clock.textContent = formatRemainingTime(state.remainingMs);
           };
 
@@ -466,15 +486,18 @@ export function renderDashboardView(container) {
     }
 
     tasksCard.appendChild(taskList);
+
+    if (liveTimerUpdaters.length > 0) {
+      activeCountdownInterval = setInterval(() => {
+        liveTimerUpdaters.forEach((fn) => fn());
+      }, 1000);
+    }
   }
+
+  renderSubjectList();
+  renderTasksPanel();
 
   grid.append(subjectsCard, tasksCard);
   page.appendChild(grid);
   container.appendChild(page);
-
-  if (liveTimerUpdaters.length > 0) {
-    activeCountdownInterval = setInterval(() => {
-      liveTimerUpdaters.forEach((fn) => fn());
-    }, 1000);
-  }
 }
