@@ -184,6 +184,13 @@ subscribeAuth(async (firebaseUser) => {
   }
 });
 
+let lastRoute = store.getState().activeRoute;
 store.subscribe(() => {
+  const nextRoute = store.getState().activeRoute;
+  if (lastRoute === "dashboard" && nextRoute !== "dashboard") {
+    const vc = document.getElementById("view-container");
+    if (vc) vc.innerHTML = "";
+  }
+  lastRoute = nextRoute;
   renderTopbar();
 });

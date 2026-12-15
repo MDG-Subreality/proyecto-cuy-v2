@@ -2,10 +2,14 @@ import { store } from "../store.js";
 import {
   computeProgressStats,
   computeSubjectProgress,
+  evaluateTaskTimer,
+  formatRemainingTime,
   createSubject,
   renameSubject,
   deleteSubject,
   createTask,
+  startTaskTimer,
+  markTimerOverdue,
   toggleTaskCompleted,
   deleteTask
 } from "../services/study.js";
@@ -19,7 +23,18 @@ const COLOR_OPTIONS = [
   { label: "Morado", value: "#a371f7" }
 ];
 
+let activeCountdownInterval = null;
+
+function clearCountdownInterval() {
+  if (activeCountdownInterval !== null) {
+    clearInterval(activeCountdownInterval);
+    activeCountdownInterval = null;
+  }
+}
+
 export function renderDashboardView(container) {
+  clearCountdownInterval();
+
   const { user, subjects = [], tasks = [] } = store.getState();
   if (!user) return;
 
@@ -33,7 +48,6 @@ export function renderDashboardView(container) {
   const page = document.createElement("div");
   page.className = "study-layout";
 
-  // Resumen global superior
   const summaryCard = document.createElement("section");
   summaryCard.className = "card study-summary";
 
@@ -57,7 +71,6 @@ export function renderDashboardView(container) {
   summaryCard.append(summaryLeft, summaryRight);
   page.appendChild(summaryCard);
 
-  // Grid de 2 columnas: Materias (izq) y Tareas de la materia seleccionada (der)
   const grid = document.createElement("div");
   grid.className = "study-grid";
 
@@ -217,12 +230,13 @@ export function renderDashboardView(container) {
   tasksCard.className = "card form-stack";
 
   const activeSubject = subjects.find((s) => s.id === selectedSubjectId) || null;
+  const liveTimerUpdaters = [];
 
   if (!activeSubject) {
     tasksCard.innerHTML = `
-      <h3 style="margin: 0;">Tareas</h3>
+      <h3 style="margin: 0;">Tareas y tiempo límite</h3>
       <p class="field-label" style="margin: 0;">
-        Selecciona o crea una materia a la izquierda para agregar y gestionar tareas.
+        Selecciona o crea una materia a la izquierda para agregar tareas y tiempos límite.
       </p>
     `;
   } else {
@@ -247,7 +261,7 @@ export function renderDashboardView(container) {
     tasksCard.appendChild(subBar);
 
     const taskForm = document.createElement("form");
-    taskForm.className = "inline-controls";
+    taskForm.className = "task-create-form";
 
     const taskInput = document.createElement("input");
     taskInput.className = "input";
@@ -256,23 +270,37 @@ export function renderDashboardView(container) {
     taskInput.maxLength = 120;
     taskInput.placeholder = "Nueva tarea o módulo...";
 
+    const timerMinsInput = document.createElement("input");
+    timerMinsInput.className = "input timer-mins-input";
+    timerMinsInput.type = "number";
+    timerMinsInput.min = "1";
+    timerMinsInput.max = "720";
+    timerMinsInput.placeholder = "Tiempo límite (min)";
+    timerMinsInput.title = "Minutos límite (opcional; si vence se marca en rojo y al completar queda en amarillo)";
+
     const addTaskBtn = document.createElement("button");
     addTaskBtn.type = "submit";
     addTaskBtn.className = "btn btn-primary";
     addTaskBtn.textContent = "Agregar tarea";
 
-    taskForm.append(taskInput, addTaskBtn);
+    taskForm.append(taskInput, timerMinsInput, addTaskBtn);
     taskForm.onsubmit = async (e) => {
       e.preventDefault();
       addTaskBtn.disabled = true;
+      const hadLimit = Boolean(Number(timerMinsInput.value) > 0);
       try {
         await createTask(
           user.uid,
-          { subjectId: activeSubject.id, title: taskInput.value },
+          {
+            subjectId: activeSubject.id,
+            title: taskInput.value,
+            timerMinutes: timerMinsInput.value
+          },
           tasks
         );
         taskInput.value = "";
-        showToast("Tarea agregada", "success");
+        timerMinsInput.value = "";
+        showToast(hadLimit ? "Tarea agregada con cronómetro" : "Tarea agregada", "success");
       } catch (err) {
         console.error("[Proyecto Cuy] Error creando tarea:", err);
         showToast(err?.message || "No se pudo agregar la tarea", "danger");
@@ -293,8 +321,16 @@ export function renderDashboardView(container) {
       taskList.appendChild(emptyTasks);
     } else {
       subjectTasks.forEach((task) => {
+        const initialTimer = evaluateTaskTimer(task.timer, task.completed, Date.now());
+
         const row = document.createElement("div");
-        row.className = `task-item ${task.completed ? "is-done" : ""}`;
+        row.className = "task-card";
+        if (task.completed) row.classList.add("is-done");
+        if (initialTimer.status === "overdue") row.classList.add("is-overdue");
+        if (initialTimer.status === "completed_late") row.classList.add("is-late-done");
+
+        const topRow = document.createElement("div");
+        topRow.className = "task-main-row";
 
         const checkLabel = document.createElement("label");
         checkLabel.className = "task-check";
@@ -334,7 +370,97 @@ export function renderDashboardView(container) {
           }
         };
 
-        row.append(checkLabel, delTaskBtn);
+        topRow.append(checkLabel, delTaskBtn);
+        row.appendChild(topRow);
+
+        const timerBar = document.createElement("div");
+        timerBar.className = "strict-timer-bar";
+
+        if (!task.timer || !task.timer.hasLimit) {
+          if (!task.completed) {
+            const quickMins = document.createElement("input");
+            quickMins.type = "number";
+            quickMins.min = "1";
+            quickMins.max = "720";
+            quickMins.className = "input timer-inline-input";
+            quickMins.placeholder = "Min";
+
+            const startBtn = document.createElement("button");
+            startBtn.type = "button";
+            startBtn.className = "btn btn-sm";
+            startBtn.textContent = "Iniciar tiempo";
+
+            startBtn.onclick = async () => {
+              startBtn.disabled = true;
+              try {
+                await startTaskTimer(user.uid, task, quickMins.value);
+                showToast("Cronómetro iniciado", "info");
+              } catch (err) {
+                showToast(err?.message || "No se pudo iniciar el tiempo", "danger");
+                startBtn.disabled = false;
+              }
+            };
+
+            timerBar.append(quickMins, startBtn);
+            row.appendChild(timerBar);
+          }
+        } else {
+          const badge = document.createElement("span");
+          badge.className = "timer-pill";
+
+          const clock = document.createElement("span");
+          clock.className = "timer-clock";
+
+          timerBar.append(badge, clock);
+          row.appendChild(timerBar);
+
+          let overduePersisted = task.timer.status === "overdue";
+
+          const syncVisualTimer = () => {
+            const state = evaluateTaskTimer(task.timer, task.completed, Date.now());
+
+            row.classList.remove("is-overdue", "is-late-done");
+
+            if (state.status === "completed_late") {
+              badge.className = "timer-pill is-warning";
+              badge.textContent = `Advertencia · Completada tarde (${state.durationMinutes}m)`;
+              clock.textContent = "00:00";
+              row.classList.add("is-late-done");
+              return;
+            }
+
+            if (task.completed) {
+              badge.className = "timer-pill is-completed";
+              badge.textContent = `A tiempo (${state.durationMinutes}m)`;
+              clock.textContent = "00:00";
+              return;
+            }
+
+            if (state.isExpired) {
+              badge.className = "timer-pill is-expired";
+              badge.textContent = "Tiempo terminado · Puedes marcarla";
+              clock.textContent = "00:00";
+              row.classList.add("is-overdue");
+
+              if (!overduePersisted) {
+                overduePersisted = true;
+                markTimerOverdue(user.uid, task).catch((err) => {
+                  console.error("[Proyecto Cuy] Error marcando tiempo vencido:", err);
+                });
+                showToast(`Tiempo terminado en "${task.title}" (marcada en rojo)`, "warning");
+              }
+              return;
+            }
+
+            badge.className = "timer-pill is-active";
+            badge.textContent = `Límite (${state.durationMinutes}m)`;
+            clock.textContent = formatRemainingTime(state.remainingMs);
+          };
+
+          syncVisualTimer();
+          liveTimerUpdaters.push(syncVisualTimer);
+        }
+
         taskList.appendChild(row);
       });
     }
@@ -345,4 +471,10 @@ export function renderDashboardView(container) {
   grid.append(subjectsCard, tasksCard);
   page.appendChild(grid);
   container.appendChild(page);
+
+  if (liveTimerUpdaters.length > 0) {
+    activeCountdownInterval = setInterval(() => {
+      liveTimerUpdaters.forEach((fn) => fn());
+    }, 1000);
+  }
 }

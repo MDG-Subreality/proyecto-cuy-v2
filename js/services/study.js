@@ -43,6 +43,81 @@ export async function syncUserStats(uid, tasks = []) {
   return stats;
 }
 
+/**
+ * Evalúa el estado de un límite de tiempo en tarea:
+ * - "active": corriendo y dentro del plazo
+ * - "overdue": tiempo agotado sin completar aún (se muestra en rojo, pero permite marcarse)
+ * - "completed_late": completada después de vencer el tiempo (se muestra en amarillo de advertencia)
+ * - "completed_on_time": completada a tiempo
+ */
+export function evaluateTaskTimer(timer, completed = false, now = Date.now()) {
+  if (!timer || !timer.hasLimit) {
+    return {
+      hasLimit: false,
+      status: completed ? "completed_on_time" : "none",
+      remainingMs: 0,
+      durationMinutes: 0,
+      endsAt: null,
+      isExpired: false,
+      completedLate: false
+    };
+  }
+
+  const durationMinutes = Number(timer.durationMinutes) || 0;
+  const endsAt = Number(timer.endsAt) || 0;
+  const remainingMs = Math.max(0, endsAt - now);
+  const isExpired = remainingMs <= 0 || timer.status === "expired" || timer.status === "overdue";
+  const completedLate = Boolean(completed && (timer.completedLate || isExpired));
+
+  if (completed) {
+    return {
+      hasLimit: true,
+      status: completedLate ? "completed_late" : "completed_on_time",
+      remainingMs: 0,
+      durationMinutes,
+      endsAt,
+      isExpired,
+      completedLate
+    };
+  }
+
+  if (isExpired) {
+    return {
+      hasLimit: true,
+      status: "overdue",
+      remainingMs: 0,
+      durationMinutes,
+      endsAt,
+      isExpired: true,
+      completedLate: false
+    };
+  }
+
+  return {
+    hasLimit: true,
+    status: "active",
+    remainingMs,
+    durationMinutes,
+    endsAt,
+    isExpired: false,
+    completedLate: false
+  };
+}
+
+export function formatRemainingTime(ms) {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const mm = String(minutes).padStart(2, "0");
+  const ss = String(seconds).padStart(2, "0");
+  if (hours > 0) {
+    return `${hours}:${mm}:${ss}`;
+  }
+  return `${mm}:${ss}`;
+}
+
 export function subscribeStudyData(uid, callback) {
   const { db } = getFirebaseClients();
   if (!db || !uid) return () => {};
@@ -143,7 +218,11 @@ export async function deleteSubject(uid, subjectId, tasks = [], allTasks = []) {
   await syncUserStats(uid, remainingTasks);
 }
 
-export async function createTask(uid, { subjectId, title }, currentTasks = []) {
+export async function createTask(
+  uid,
+  { subjectId, title, timerMinutes = 0 },
+  currentTasks = []
+) {
   if (!subjectId) {
     throw new Error("Selecciona una materia primero.");
   }
@@ -151,17 +230,38 @@ export async function createTask(uid, { subjectId, title }, currentTasks = []) {
   if (!cleanTitle) {
     throw new Error("Escribe el nombre o descripción de la tarea.");
   }
+
+  const parsedMinutes = Number(timerMinutes) || 0;
+  if (timerMinutes && (parsedMinutes < 1 || parsedMinutes > 720)) {
+    throw new Error("El tiempo límite debe estar entre 1 y 720 minutos.");
+  }
+
   const db = requireDb();
   const listRef = ref(db, `tasks/${uid}`);
   const newRef = push(listRef);
+  const now = Date.now();
+
+  const timerPayload =
+    parsedMinutes > 0
+      ? {
+          hasLimit: true,
+          durationMinutes: parsedMinutes,
+          startedAt: now,
+          endsAt: now + parsedMinutes * 60 * 1000,
+          status: "active",
+          completedLate: false
+        }
+      : null;
+
   const payload = {
     subjectId,
     title: cleanTitle,
     completed: false,
-    createdAt: Date.now(),
+    createdAt: now,
     completedAt: null,
-    timer: null
+    timer: timerPayload
   };
+
   await set(newRef, payload);
 
   const nextTasks = [...currentTasks, { id: newRef.key, ...payload }];
@@ -169,20 +269,84 @@ export async function createTask(uid, { subjectId, title }, currentTasks = []) {
   return { id: newRef.key, ...payload };
 }
 
+export async function startTaskTimer(uid, task, durationMinutes) {
+  const mins = Number(durationMinutes) || 0;
+  if (mins < 1 || mins > 720) {
+    throw new Error("Ingresa una duración válida entre 1 y 720 minutos.");
+  }
+
+  const db = requireDb();
+  const now = Date.now();
+  const timerPayload = {
+    hasLimit: true,
+    durationMinutes: mins,
+    startedAt: now,
+    endsAt: now + mins * 60 * 1000,
+    status: "active",
+    completedLate: false
+  };
+
+  await update(ref(db, `tasks/${uid}/${task.id}`), { timer: timerPayload });
+  return timerPayload;
+}
+
+export async function markTimerOverdue(uid, task) {
+  if (!task?.timer?.hasLimit || task.completed) return;
+  if (task.timer.status === "overdue") return;
+
+  const db = requireDb();
+  await update(ref(db, `tasks/${uid}/${task.id}/timer`), {
+    status: "overdue"
+  });
+}
+
 export async function toggleTaskCompleted(uid, task, currentTasks = []) {
   const db = requireDb();
+  const now = Date.now();
   const nextCompleted = !Boolean(task.completed);
   const taskRef = ref(db, `tasks/${uid}/${task.id}`);
-  await update(taskRef, {
+
+  const updates = {
     completed: nextCompleted,
-    completedAt: nextCompleted ? Date.now() : null
-  });
+    completedAt: nextCompleted ? now : null
+  };
+
+  let nextTimer = task.timer ? { ...task.timer } : null;
+
+  if (task.timer?.hasLimit) {
+    const expiredNow = now >= Number(task.timer.endsAt || 0) || task.timer.status === "overdue";
+    if (nextCompleted) {
+      const wasLate = Boolean(task.timer.completedLate || expiredNow);
+      updates["timer/status"] = wasLate ? "completed_late" : "completed_on_time";
+      updates["timer/completedLate"] = wasLate;
+      nextTimer = {
+        ...nextTimer,
+        status: wasLate ? "completed_late" : "completed_on_time",
+        completedLate: wasLate
+      };
+    } else {
+      const stillActive = now < Number(task.timer.endsAt || 0) && !task.timer.completedLate;
+      updates["timer/status"] = stillActive ? "active" : "overdue";
+      nextTimer = {
+        ...nextTimer,
+        status: stillActive ? "active" : "overdue"
+      };
+    }
+  }
+
+  await update(taskRef, updates);
 
   const nextTasks = currentTasks.map((t) =>
     t.id === task.id
-      ? { ...t, completed: nextCompleted, completedAt: nextCompleted ? Date.now() : null }
+      ? {
+          ...t,
+          completed: nextCompleted,
+          completedAt: nextCompleted ? now : null,
+          timer: nextTimer
+        }
       : t
   );
+
   await syncUserStats(uid, nextTasks);
 }
 
