@@ -5,12 +5,15 @@ import {
   ensureUserProfile,
   subscribeUserProfile
 } from "./services/profile.js";
+import { subscribeStudyData } from "./services/study.js";
 import { createRouter } from "./router.js";
 import { renderLoginView } from "./ui/loginView.js";
 import { renderProfileView } from "./ui/profileView.js";
+import { renderDashboardView } from "./ui/dashboardView.js";
 import { showToast } from "./ui/toast.js";
 
 let unsubscribeProfile = null;
+let unsubscribeStudy = null;
 
 function renderTopbar() {
   const topbar = document.getElementById("topbar");
@@ -75,15 +78,7 @@ const router = createRouter({
   routes: {
     login: renderLoginView,
     profile: renderProfileView,
-    dashboard(container) {
-      const card = document.createElement("div");
-      card.className = "card";
-      card.innerHTML = `
-        <h2>Panel de materias y límites</h2>
-        <p style="color: var(--text-secondary);">Listo para construir el CRUD de materias, tareas y límites bloqueados.</p>
-      `;
-      container.appendChild(card);
-    },
+    dashboard: renderDashboardView,
     friends(container) {
       const card = document.createElement("div");
       card.className = "card";
@@ -111,9 +106,19 @@ subscribeAuth(async (firebaseUser) => {
     unsubscribeProfile();
     unsubscribeProfile = null;
   }
+  if (unsubscribeStudy) {
+    unsubscribeStudy();
+    unsubscribeStudy = null;
+  }
 
   if (!firebaseUser) {
-    store.setState({ user: null, profile: null });
+    store.setState({
+      user: null,
+      profile: null,
+      subjects: [],
+      tasks: [],
+      selectedSubjectId: null
+    });
     router.render();
     return;
   }
@@ -138,6 +143,24 @@ subscribeAuth(async (firebaseUser) => {
         profile: pub || current.profile
       });
       if (store.getState().activeRoute === "profile") {
+        router.render();
+      }
+    });
+
+    unsubscribeStudy = subscribeStudyData(firebaseUser.uid, ({ subjects, tasks }) => {
+      const current = store.getState();
+      const nextSelected =
+        current.selectedSubjectId && subjects.some((s) => s.id === current.selectedSubjectId)
+          ? current.selectedSubjectId
+          : subjects[0]?.id || null;
+
+      store.setState({
+        subjects,
+        tasks,
+        selectedSubjectId: nextSelected
+      });
+
+      if (store.getState().activeRoute === "dashboard") {
         router.render();
       }
     });
