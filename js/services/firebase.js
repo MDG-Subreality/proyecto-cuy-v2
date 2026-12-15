@@ -2,18 +2,18 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-// Reemplaza estos valores con las credenciales de tu proyecto en Firebase Console
 export const firebaseConfig = {
   apiKey: "TU_API_KEY",
-  authDomain: "TU_PROJECT.firebaseapp.com",
-  databaseURL: "https://TU_PROJECT-default-rtdb.firebaseio.com",
-  projectId: "TU_PROJECT",
-  storageBucket: "TU_PROJECT.appspot.com",
+  authDomain: "proyecto-cuy-v2.firebaseapp.com",
+  databaseURL: "https://proyecto-cuy-v2-default-rtdb.firebaseio.com",
+  projectId: "proyecto-cuy-v2",
+  storageBucket: "proyecto-cuy-v2.appspot.com",
   messagingSenderId: "TU_SENDER_ID",
   appId: "TU_APP_ID"
 };
 
-export const isFirebaseReady = () => firebaseConfig.apiKey !== "TU_API_KEY";
+export const isFirebaseReady = () =>
+  Boolean(firebaseConfig.apiKey && firebaseConfig.apiKey !== "TU_API_KEY");
 
 let appInstance = null;
 let authInstance = null;

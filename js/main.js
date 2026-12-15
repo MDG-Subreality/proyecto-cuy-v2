@@ -8,6 +8,7 @@ import {
 import { createRouter } from "./router.js";
 import { renderLoginView } from "./ui/loginView.js";
 import { renderProfileView } from "./ui/profileView.js";
+import { showToast } from "./ui/toast.js";
 
 let unsubscribeProfile = null;
 
@@ -117,30 +118,47 @@ subscribeAuth(async (firebaseUser) => {
     return;
   }
 
-  const { publicData, privateData } = await ensureUserProfile(firebaseUser);
-  store.setState({
-    user: {
-      uid: firebaseUser.uid,
-      email: firebaseUser.email,
-      role: privateData.role || "student"
-    },
-    profile: publicData
-  });
-
-  unsubscribeProfile = subscribeUserProfile(firebaseUser.uid, ({ publicData: pub, privateData: priv }) => {
-    const current = store.getState();
+  try {
+    const { publicData, privateData } = await ensureUserProfile(firebaseUser);
     store.setState({
-      user: current.user
-        ? { ...current.user, role: priv?.role || current.user.role }
-        : null,
-      profile: pub || current.profile
+      user: {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        role: privateData?.role || "student"
+      },
+      profile: publicData
     });
-    if (store.getState().activeRoute === "profile") {
-      router.render();
-    }
-  });
 
-  router.render();
+    unsubscribeProfile = subscribeUserProfile(firebaseUser.uid, ({ publicData: pub, privateData: priv }) => {
+      const current = store.getState();
+      store.setState({
+        user: current.user
+          ? { ...current.user, role: priv?.role || current.user.role }
+          : null,
+        profile: pub || current.profile
+      });
+      if (store.getState().activeRoute === "profile") {
+        router.render();
+      }
+    });
+
+    if (!window.location.hash || window.location.hash === "#/" || window.location.hash === "#/login") {
+      window.location.hash = "#/dashboard";
+    }
+    router.render();
+  } catch (err) {
+    console.error("[Proyecto Cuy] Error cargando perfil de usuario:", err);
+    showToast(err?.message || "No se pudo cargar tu perfil desde la base de datos.", "danger");
+    store.setState({
+      user: {
+        uid: firebaseUser.uid,
+        email: firebaseUser.email,
+        role: "student"
+      },
+      profile: null
+    });
+    router.render();
+  }
 });
 
 store.subscribe(() => {

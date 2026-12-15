@@ -2,7 +2,8 @@ import { registerWithEmail, loginWithEmail, sendResetEmail } from "../services/a
 import { ensureUserProfile } from "../services/profile.js";
 import { showToast } from "./toast.js";
 
-function mapAuthError(code) {
+function mapAuthError(err) {
+  const code = err?.code || "";
   switch (code) {
     case "auth/invalid-credential":
     case "auth/wrong-password":
@@ -14,13 +15,17 @@ function mapAuthError(code) {
       return "La contraseña debe tener al menos 6 caracteres.";
     case "auth/invalid-email":
       return "El formato del correo no es válido.";
+    case "auth/operation-not-allowed":
+      return "Activa el acceso por Correo/Contraseña en Firebase Authentication.";
+    case "PERMISSION_DENIED":
+      return "Firebase Realtime Database denegó el acceso al perfil.";
     default:
-      return "No se pudo completar la operación. Intenta de nuevo.";
+      return err?.message || "No se pudo completar la operación. Intenta de nuevo.";
   }
 }
 
 export function renderLoginView(container) {
-  let mode = "login"; // "login" | "register"
+  let mode = "login";
 
   const wrapper = document.createElement("div");
   wrapper.className = "auth-wrapper card";
@@ -118,7 +123,8 @@ export function renderLoginView(container) {
           await sendResetEmail(email);
           showToast("Correo de recuperación enviado. Revisa tu bandeja o spam.", "success");
         } catch (err) {
-          showToast(mapAuthError(err.code), "danger");
+          console.error("[Proyecto Cuy] Error al enviar correo de recuperación:", err);
+          showToast(mapAuthError(err), "danger");
         }
       };
       form.appendChild(resetLink);
@@ -137,11 +143,13 @@ export function renderLoginView(container) {
           await ensureUserProfile(cred.user, nameInput ? nameInput.value : "");
           showToast("¡Cuenta creada con éxito!", "success");
         } else {
-          await loginWithEmail(email, password);
+          const cred = await loginWithEmail(email, password);
+          await ensureUserProfile(cred.user);
           showToast("¡Bienvenido de vuelta!", "success");
         }
       } catch (err) {
-        showToast(mapAuthError(err.code), "danger");
+        console.error("[Proyecto Cuy] Error en autenticación/perfil:", err);
+        showToast(mapAuthError(err), "danger");
         submitBtn.disabled = false;
       }
     };

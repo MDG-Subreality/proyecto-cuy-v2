@@ -1,7 +1,6 @@
 import { ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { getFirebaseClients } from "./firebase.js";
 
-// Avatar SVG ligero por defecto (cero peso externo)
 export const DEFAULT_AVATAR =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -13,17 +12,25 @@ export const DEFAULT_AVATAR =
   );
 
 function generateFriendCode(uid) {
-  const prefix = uid.slice(0, 4).toUpperCase();
+  const prefix = (uid || "CUY").slice(0, 4).toUpperCase();
   const suffix = Math.floor(1000 + Math.random() * 9000);
   return `CUY-${prefix}-${suffix}`;
 }
 
-/**
- * Crea el nodo público y privado si es la primera vez que entra el usuario,
- * y devuelve los datos combinados.
- */
-export async function ensureUserProfile(firebaseUser, preferredName = "") {
+function requireDb() {
   const { db } = getFirebaseClients();
+  if (!db) {
+    throw new Error("Firebase Realtime Database no está inicializada. Revisa firebaseConfig.");
+  }
+  return db;
+}
+
+export async function ensureUserProfile(firebaseUser, preferredName = "") {
+  if (!firebaseUser?.uid) {
+    throw new Error("No hay un usuario autenticado válido para crear el perfil.");
+  }
+
+  const db = requireDb();
   const publicRef = ref(db, `users/${firebaseUser.uid}/public`);
   const privateRef = ref(db, `users/${firebaseUser.uid}/private`);
 
@@ -34,7 +41,7 @@ export async function ensureUserProfile(firebaseUser, preferredName = "") {
 
   if (!publicData) {
     const fallbackName =
-      preferredName.trim() ||
+      String(preferredName || "").trim() ||
       (firebaseUser.email ? firebaseUser.email.split("@")[0] : "Estudiante");
 
     publicData = {
@@ -64,26 +71,30 @@ export async function ensureUserProfile(firebaseUser, preferredName = "") {
 
 export function subscribeUserProfile(uid, callback) {
   const { db } = getFirebaseClients();
+  if (!db || !uid) return () => {};
+
   const userRef = ref(db, `users/${uid}`);
-  return onValue(userRef, (snap) => {
-    const val = snap.val() || {};
-    callback({
-      publicData: val.public || null,
-      privateData: val.private || null
-    });
-  });
+  return onValue(
+    userRef,
+    (snap) => {
+      const val = snap.val() || {};
+      callback({
+        publicData: val.public || null,
+        privateData: val.private || null
+      });
+    },
+    (error) => {
+      console.error("[Proyecto Cuy] Error en listener de perfil:", error);
+    }
+  );
 }
 
 export async function updatePublicProfile(uid, updates) {
-  const { db } = getFirebaseClients();
+  const db = requireDb();
   const publicRef = ref(db, `users/${uid}/public`);
   return update(publicRef, updates);
 }
 
-/**
- * Redimensiona y comprime una imagen en cliente usando <canvas>
- * a 160x160 px JPEG para guardarla sin usar Firebase Storage.
- */
 export function compressImageToDataUrl(file, maxSize = 160, quality = 0.72) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith("image/")) {
@@ -102,7 +113,6 @@ export function compressImageToDataUrl(file, maxSize = 160, quality = 0.72) {
         canvas.height = maxSize;
         const ctx = canvas.getContext("2d");
 
-        // Recorte centrado cuadrado (cover)
         const minSide = Math.min(img.width, img.height);
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
@@ -110,7 +120,6 @@ export function compressImageToDataUrl(file, maxSize = 160, quality = 0.72) {
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, maxSize, maxSize);
         const dataUrl = canvas.toDataURL("image/jpeg", quality);
 
-        // Límite de seguridad (~75 KB en Base64)
         if (dataUrl.length > 80000) {
           resolve(canvas.toDataURL("image/jpeg", 0.5));
         } else {
