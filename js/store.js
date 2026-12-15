@@ -4,7 +4,8 @@ const initialState = {
   subjects: [],            // materias del estudiante
   tasks: [],               // tareas/módulos por materia
   timers: [],              // límites de tiempo y estados
-  friends: [],             // amigos y solicitudes
+  friends: [],             // amigos aceptados
+  incomingRequests: [],    // solicitudes entrantes pendientes
   selectedSubjectId: null, // materia activa en la vista de tareas
   activeRoute: "login"
 };

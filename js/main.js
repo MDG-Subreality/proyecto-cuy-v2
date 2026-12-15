@@ -6,14 +6,17 @@ import {
   subscribeUserProfile
 } from "./services/profile.js";
 import { subscribeStudyData } from "./services/study.js";
+import { subscribeFriendsData } from "./services/friends.js";
 import { createRouter } from "./router.js";
 import { renderLoginView } from "./ui/loginView.js";
 import { renderProfileView } from "./ui/profileView.js";
 import { renderDashboardView } from "./ui/dashboardView.js";
+import { renderFriendsView } from "./ui/friendsView.js";
 import { showToast } from "./ui/toast.js";
 
 let unsubscribeProfile = null;
 let unsubscribeStudy = null;
+let unsubscribeFriends = null;
 
 function renderTopbar() {
   const topbar = document.getElementById("topbar");
@@ -79,15 +82,7 @@ const router = createRouter({
     login: renderLoginView,
     profile: renderProfileView,
     dashboard: renderDashboardView,
-    friends(container) {
-      const card = document.createElement("div");
-      card.className = "card";
-      card.innerHTML = `
-        <h2>Amigos y comparativa</h2>
-        <p style="color: var(--text-secondary);">Listo para conectar solicitudes por código de amigo y comparación de avances.</p>
-      `;
-      container.appendChild(card);
-    },
+    friends: renderFriendsView,
     admin(container) {
       const card = document.createElement("div");
       card.className = "card";
@@ -110,6 +105,10 @@ subscribeAuth(async (firebaseUser) => {
     unsubscribeStudy();
     unsubscribeStudy = null;
   }
+  if (unsubscribeFriends) {
+    unsubscribeFriends();
+    unsubscribeFriends = null;
+  }
 
   if (!firebaseUser) {
     store.setState({
@@ -117,6 +116,8 @@ subscribeAuth(async (firebaseUser) => {
       profile: null,
       subjects: [],
       tasks: [],
+      friends: [],
+      incomingRequests: [],
       selectedSubjectId: null
     });
     router.render();
@@ -142,7 +143,7 @@ subscribeAuth(async (firebaseUser) => {
           : null,
         profile: pub || current.profile
       });
-      if (store.getState().activeRoute === "profile") {
+      if (store.getState().activeRoute === "profile" || store.getState().activeRoute === "friends") {
         router.render();
       }
     });
@@ -161,6 +162,18 @@ subscribeAuth(async (firebaseUser) => {
       });
 
       if (store.getState().activeRoute === "dashboard") {
+        router.render();
+      } else if (store.getState().activeRoute === "friends") {
+        router.render();
+      }
+    });
+
+    unsubscribeFriends = subscribeFriendsData(firebaseUser.uid, ({ friends, incomingRequests }) => {
+      store.setState({
+        friends,
+        incomingRequests
+      });
+      if (store.getState().activeRoute === "friends") {
         router.render();
       }
     });
