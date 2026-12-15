@@ -1,0 +1,9 @@
+{
+  "name": "Proyecto Cuy v2",
+  "short_name": "Proyecto Cuy",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "description": "Control académico, límites de tiempo estrictos y avance compartido."
+}
