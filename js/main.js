@@ -165,14 +165,20 @@ subscribeAuth(async (firebaseUser) => {
     unsubscribeProfile = subscribeUserProfile(firebaseUser.uid, ({ publicData: pub, privateData: priv }) => {
       const current = store.getState();
       const nextPub = pub || current.profile;
-      applyStudentTheme(nextPub?.theme || null);
+      const isEditingProfileTheme = document.body.dataset.editingTheme === "1";
+      if (!isEditingProfileTheme) {
+        applyStudentTheme(nextPub?.theme || null);
+      }
       store.setState({
         user: current.user
           ? { ...current.user, role: priv?.role || current.user.role }
           : null,
         profile: nextPub
       });
-      if (store.getState().activeRoute === "profile" || store.getState().activeRoute === "friends") {
+      if (
+        !isEditingProfileTheme &&
+        (store.getState().activeRoute === "profile" || store.getState().activeRoute === "friends")
+      ) {
         router.render();
       }
     });

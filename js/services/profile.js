@@ -224,6 +224,18 @@ function relativeLuminance(hex) {
   return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
 }
 
+function bestTextColor(bgHex) {
+  return relativeLuminance(bgHex) > 0.34 ? "#17202a" : "#f3f6fa";
+}
+
+function bestSecondaryTextColor(bgHex) {
+  return relativeLuminance(bgHex) > 0.34 ? "#4b5563" : "#b8c4d4";
+}
+
+function bestMutedTextColor(bgHex) {
+  return relativeLuminance(bgHex) > 0.34 ? "#6b7280" : "#93a1b5";
+}
+
 export function applyStudentTheme(themeConfig = null) {
   const root = document.documentElement;
   if (!root) return;
@@ -245,73 +257,68 @@ export function applyStudentTheme(themeConfig = null) {
       ? "solid"
       : "theme";
 
+  let canvasHex = preset.canvas;
+  let backdropCss = preset.canvas;
+  let surfaceHex = preset.surface;
+  let elevatedHex = preset.elevated;
+  let tintHex = preset.tint;
+  let borderHex = preset.border;
+  let primaryHex = preset.primary;
+  let secondaryHex = preset.secondary;
+
   if (mode === "gradient") {
     const avgLum = (relativeLuminance(gradStart) + relativeLuminance(gradEnd)) / 2;
-    const isDark = avgLum < 0.24;
+    const isDark = avgLum < 0.32;
     const baseSample = mixHex(gradStart, gradEnd, 0.5);
-    root.style.setProperty("--bg-canvas", baseSample);
-    root.style.setProperty(
-      "--bg-backdrop",
-      `linear-gradient(${angle}deg, ${gradStart} 0%, ${gradEnd} 100%)`
-    );
-    root.style.setProperty(
-      "--bg-surface",
-      isDark ? mixHex(baseSample, "#ffffff", 0.08) : "#ffffff"
-    );
-    root.style.setProperty(
-      "--bg-elevated",
-      isDark ? mixHex(baseSample, "#ffffff", 0.13) : mixHex(baseSample, "#ffffff", 0.68)
-    );
-    root.style.setProperty(
-      "--bg-tint",
-      isDark ? mixHex(baseSample, "#38bdf8", 0.18) : mixHex(baseSample, "#2563eb", 0.12)
-    );
-    root.style.setProperty(
-      "--border-subtle",
-      isDark ? mixHex(baseSample, "#ffffff", 0.22) : mixHex(baseSample, "#1f2937", 0.14)
-    );
-    root.style.setProperty("--text-primary", isDark ? "#f1f5f9" : "#1f2937");
-    root.style.setProperty("--text-secondary", isDark ? "#94a3b8" : "#5c6675");
-    root.style.setProperty("--accent-primary", isDark ? "#60a5fa" : preset.primary);
-    root.style.setProperty("--accent-secondary", isDark ? "#2dd4bf" : preset.secondary);
-    return;
+    canvasHex = baseSample;
+    backdropCss = `linear-gradient(${angle}deg, ${gradStart} 0%, ${gradEnd} 100%)`;
+    surfaceHex = isDark
+      ? mixHex(baseSample, "#0f172a", 0.55)
+      : mixHex(baseSample, "#ffffff", 0.78);
+    elevatedHex = isDark
+      ? mixHex(surfaceHex, "#ffffff", 0.09)
+      : mixHex(surfaceHex, "#ffffff", 0.45);
+    tintHex = isDark
+      ? mixHex(surfaceHex, "#38bdf8", 0.22)
+      : mixHex(surfaceHex, "#2563eb", 0.14);
+    borderHex = isDark
+      ? mixHex(surfaceHex, "#ffffff", 0.22)
+      : mixHex(surfaceHex, "#1f2937", 0.16);
+    primaryHex = isDark ? "#60a5fa" : preset.primary;
+    secondaryHex = isDark ? "#2dd4bf" : preset.secondary;
+  } else if (mode === "solid" && customHex) {
+    const isDark = relativeLuminance(customHex) < 0.28;
+    canvasHex = customHex;
+    backdropCss = customHex;
+    surfaceHex = isDark
+      ? mixHex(customHex, "#ffffff", 0.09)
+      : mixHex(customHex, "#ffffff", 0.72);
+    elevatedHex = isDark
+      ? mixHex(surfaceHex, "#ffffff", 0.08)
+      : mixHex(surfaceHex, "#ffffff", 0.42);
+    tintHex = isDark
+      ? mixHex(surfaceHex, "#38bdf8", 0.2)
+      : mixHex(surfaceHex, "#2563eb", 0.14);
+    borderHex = isDark
+      ? mixHex(surfaceHex, "#ffffff", 0.22)
+      : mixHex(surfaceHex, "#1f2937", 0.16);
+    primaryHex = isDark ? "#60a5fa" : preset.primary;
+    secondaryHex = isDark ? "#2dd4bf" : preset.secondary;
   }
 
-  if (mode === "solid" && customHex) {
-    const isDark = relativeLuminance(customHex) < 0.22;
-    root.style.setProperty("--bg-canvas", customHex);
-    root.style.setProperty("--bg-backdrop", customHex);
-    root.style.setProperty(
-      "--bg-surface",
-      isDark ? mixHex(customHex, "#ffffff", 0.08) : "#ffffff"
-    );
-    root.style.setProperty(
-      "--bg-elevated",
-      isDark ? mixHex(customHex, "#ffffff", 0.12) : mixHex(customHex, "#ffffff", 0.65)
-    );
-    root.style.setProperty(
-      "--bg-tint",
-      isDark ? mixHex(customHex, "#38bdf8", 0.16) : mixHex(customHex, "#2563eb", 0.11)
-    );
-    root.style.setProperty(
-      "--border-subtle",
-      isDark ? mixHex(customHex, "#ffffff", 0.2) : mixHex(customHex, "#1f2937", 0.14)
-    );
-    root.style.setProperty("--text-primary", isDark ? "#f1f5f9" : "#1f2937");
-    root.style.setProperty("--text-secondary", isDark ? "#94a3b8" : "#5c6675");
-    root.style.setProperty("--accent-primary", isDark ? "#60a5fa" : preset.primary);
-    root.style.setProperty("--accent-secondary", isDark ? "#2dd4bf" : preset.secondary);
-    return;
-  }
+  const textPrimary = bestTextColor(surfaceHex);
+  const textSecondary = bestSecondaryTextColor(surfaceHex);
+  const textMuted = bestMutedTextColor(elevatedHex);
 
-  root.style.setProperty("--bg-canvas", preset.canvas);
-  root.style.setProperty("--bg-backdrop", preset.canvas);
-  root.style.setProperty("--bg-surface", preset.surface);
-  root.style.setProperty("--bg-elevated", preset.elevated);
-  root.style.setProperty("--bg-tint", preset.tint);
-  root.style.setProperty("--border-subtle", preset.border);
-  root.style.setProperty("--text-primary", "#1f2937");
-  root.style.setProperty("--text-secondary", "#5c6675");
-  root.style.setProperty("--accent-primary", preset.primary);
-  root.style.setProperty("--accent-secondary", preset.secondary);
+  root.style.setProperty("--bg-canvas", canvasHex);
+  root.style.setProperty("--bg-backdrop", backdropCss);
+  root.style.setProperty("--bg-surface", surfaceHex);
+  root.style.setProperty("--bg-elevated", elevatedHex);
+  root.style.setProperty("--bg-tint", tintHex);
+  root.style.setProperty("--border-subtle", borderHex);
+  root.style.setProperty("--text-primary", textPrimary);
+  root.style.setProperty("--text-secondary", textSecondary);
+  root.style.setProperty("--text-muted", textMuted);
+  root.style.setProperty("--accent-primary", primaryHex);
+  root.style.setProperty("--accent-secondary", secondaryHex);
 }

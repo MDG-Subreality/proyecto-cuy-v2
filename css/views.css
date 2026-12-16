@@ -120,7 +120,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  background: linear-gradient(120deg, #ffffff 0%, #f4f8ff 100%);
+  background-color: var(--bg-surface);
 }
 
 .summary-metric {
@@ -702,4 +702,13 @@
 
 #app.is-admin-mode .topbar-profile-btn {
   border-radius: 2px;
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.theme-preset-btn {
+  color: var(--text-primary);
 }

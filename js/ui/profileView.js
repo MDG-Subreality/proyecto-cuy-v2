@@ -175,27 +175,40 @@ export function renderProfileView(container) {
   themeDesc.style.margin = "0";
   themeDesc.textContent = "Personaliza el fondo de toda la página con un tema, un color sólido HEX o un degradado de dos colores.";
 
+  document.body.dataset.editingTheme = "1";
+
   const currentTheme = profile.theme || {};
-  let selectedThemeId = currentTheme.themeId || "crema-cuy";
+  const validPresetIds = new Set(STUDENT_THEMES.map((t) => t.id));
+  let selectedThemeId = validPresetIds.has(currentTheme.themeId)
+    ? currentTheme.themeId
+    : "crema-cuy";
+
   let bgMode =
-    currentTheme.bgMode || (currentTheme.customCanvas ? "solid" : "theme");
+    currentTheme.bgMode === "gradient" ||
+    currentTheme.bgMode === "solid" ||
+    currentTheme.bgMode === "theme"
+      ? currentTheme.bgMode
+      : currentTheme.customCanvas
+      ? "solid"
+      : "theme";
+
   let customHex = /^#[0-9a-fA-F]{6}$/.test(currentTheme.customCanvas || "")
-    ? currentTheme.customCanvas.trim()
+    ? currentTheme.customCanvas.trim().toLowerCase()
     : "#f7f4ee";
   let gradStart = /^#[0-9a-fA-F]{6}$/.test(currentTheme.gradientStart || "")
-    ? currentTheme.gradientStart.trim()
+    ? currentTheme.gradientStart.trim().toLowerCase()
     : "#0b1020";
   let gradEnd = /^#[0-9a-fA-F]{6}$/.test(currentTheme.gradientEnd || "")
-    ? currentTheme.gradientEnd.trim()
+    ? currentTheme.gradientEnd.trim().toLowerCase()
     : "#132a4a";
   let gradAngle = Number.isFinite(Number(currentTheme.gradientAngle))
-    ? Number(currentTheme.gradientAngle)
+    ? Math.max(0, Math.min(360, Number(currentTheme.gradientAngle)))
     : 135;
 
   const getCurrentThemePayload = () => ({
     themeId: selectedThemeId,
     bgMode,
-    customCanvas: bgMode === "solid" ? customHex : currentTheme.customCanvas || "",
+    customCanvas: customHex,
     gradientStart: gradStart,
     gradientEnd: gradEnd,
     gradientAngle: gradAngle
@@ -211,6 +224,24 @@ export function renderProfileView(container) {
   ];
 
   const modeButtons = new Map();
+  const presetButtons = new Map();
+
+  function refreshActivePresetClasses() {
+    presetButtons.forEach((btn, id) => {
+      btn.classList.toggle("is-selected", bgMode === "theme" && selectedThemeId === id);
+    });
+  }
+
+  function syncModeSections() {
+    modeButtons.forEach((btn, id) => {
+      btn.classList.toggle("btn-primary", bgMode === id);
+    });
+    presetsGrid.style.display = bgMode === "theme" ? "grid" : "none";
+    solidBox.style.display = bgMode === "solid" ? "flex" : "none";
+    gradientBox.style.display = bgMode === "gradient" ? "flex" : "none";
+    refreshActivePresetClasses();
+  }
+
   modes.forEach((m) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -231,8 +262,7 @@ export function renderProfileView(container) {
   STUDENT_THEMES.forEach((preset) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    const isActive = bgMode === "theme" && selectedThemeId === preset.id;
-    btn.className = `theme-preset-btn ${isActive ? "is-selected" : ""}`;
+    btn.className = `theme-preset-btn ${bgMode === "theme" && selectedThemeId === preset.id ? "is-selected" : ""}`;
     btn.innerHTML = `
       <span class="theme-swatch" style="background: ${preset.canvas}; border-color: ${preset.primary};"></span>
       <span>${preset.label}</span>
@@ -242,8 +272,8 @@ export function renderProfileView(container) {
       bgMode = "theme";
       syncModeSections();
       applyStudentTheme(getCurrentThemePayload());
-      renderProfileView((container.innerHTML = "", container));
     };
+    presetButtons.set(preset.id, btn);
     presetsGrid.appendChild(btn);
   });
 
@@ -370,15 +400,6 @@ export function renderProfileView(container) {
   );
   gradientBox.appendChild(gradControls);
 
-  function syncModeSections() {
-    modeButtons.forEach((btn, id) => {
-      btn.classList.toggle("btn-primary", bgMode === id);
-    });
-    presetsGrid.style.display = bgMode === "theme" ? "grid" : "none";
-    solidBox.style.display = bgMode === "solid" ? "flex" : "none";
-    gradientBox.style.display = bgMode === "gradient" ? "flex" : "none";
-  }
-
   syncModeSections();
 
   const saveThemeBtn = document.createElement("button");
@@ -414,8 +435,12 @@ export function renderProfileView(container) {
     try {
       const payload = getCurrentThemePayload();
       await updatePublicProfile(user.uid, { theme: payload });
+      store.setState((prev) => ({
+        profile: prev.profile ? { ...prev.profile, theme: payload } : prev.profile
+      }));
       applyStudentTheme(payload);
-      showToast("Fondo de la interfaz guardado", "success");
+      refreshActivePresetClasses();
+      showToast("Fondo y estilo guardados", "success");
     } catch (err) {
       showToast(err?.message || "No se pudo guardar el fondo", "danger");
     } finally {
@@ -435,4 +460,11 @@ export function renderProfileView(container) {
 
   container.appendChild(grid);
   container.appendChild(themeCard);
+
+  const stopEditFlag = store.subscribe(() => {
+    if (store.getState().activeRoute !== "profile") {
+      delete document.body.dataset.editingTheme;
+      stopEditFlag();
+    }
+  });
 }
