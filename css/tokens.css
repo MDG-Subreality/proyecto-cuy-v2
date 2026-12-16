@@ -1,21 +1,54 @@
 :root {
-  --bg-canvas: #0d1117;
-  --bg-surface: #161b22;
-  --bg-elevated: #21262d;
-  --border-subtle: #30363d;
+  /* Tema cálido y amigable para estudiantes (inspirado en v1) */
+  --bg-canvas: #f7f4ee;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fdfaf5;
+  --bg-tint: #eef5ff;
+  --border-subtle: #e3dcd0;
 
-  --text-primary: #f0f6fc;
-  --text-secondary: #8b949e;
+  --text-primary: #1f2937;
+  --text-secondary: #5c6675;
 
-  --accent-primary: #2f81f7;
-  --accent-success: #2ea043;
-  --accent-warning: #d29922;
-  --accent-danger: #f85149;
+  --accent-primary: #2563eb;
+  --accent-primary-hover: #1d4ed8;
+  --accent-secondary: #0d9488;
+  --accent-success: #16a34a;
+  --accent-warning: #d97706;
+  --accent-danger: #dc2626;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+
+  --shadow-soft: 0 8px 24px rgba(31, 41, 55, 0.06);
+  --shadow-card: 0 4px 14px rgba(31, 41, 55, 0.045);
 
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Modo Admin: duro, frío, sin redondeos suaves ni sombras cálidas */
+#app.is-admin-mode {
+  --bg-canvas: #090d12;
+  --bg-surface: #11161d;
+  --bg-elevated: #171e28;
+  --bg-tint: #131b26;
+  --border-subtle: #283241;
+
+  --text-primary: #e2e8f0;
+  --text-secondary: #7c8b9e;
+
+  --accent-primary: #3b82f6;
+  --accent-primary-hover: #2563eb;
+  --accent-secondary: #38bdf8;
+  --accent-success: #22c55e;
+  --accent-warning: #eab308;
+  --accent-danger: #ef4444;
+
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+
+  --shadow-soft: none;
+  --shadow-card: none;
 }

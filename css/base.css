@@ -8,8 +8,19 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(13, 148, 136, 0.08), transparent 40%);
   color: var(--text-primary);
-  line-height: 1.5;
+  line-height: 1.55;
+}
+
+#app.is-admin-mode {
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, rgba(59, 130, 246, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 130, 246, 0.03) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 button,
@@ -28,11 +39,21 @@ select {
 .topbar {
   border-bottom: 1px solid var(--border-subtle);
   background-color: var(--bg-surface);
-  padding: 0.75rem 1.25rem;
+  box-shadow: var(--shadow-soft);
+  padding: 0.85rem 1.35rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
+}
+
+#app.is-admin-mode .topbar {
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: none;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.85rem;
 }
 
 .view-container {
@@ -40,5 +61,5 @@ select {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem;
+  padding: 1.6rem 1.25rem;
 }

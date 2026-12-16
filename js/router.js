@@ -24,6 +24,11 @@ export function createRouter({ routes, onAfterRender }) {
     const routeName = resolveRoute();
     store.setState({ activeRoute: routeName });
 
+    const appEl = document.getElementById("app");
+    if (appEl) {
+      appEl.classList.toggle("is-admin-mode", routeName === "admin");
+    }
+
     const container = document.getElementById("view-container");
     if (!container) return;
 
