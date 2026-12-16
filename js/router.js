@@ -13,6 +13,10 @@ export function createRouter({ routes, onAfterRender }) {
       window.location.hash = "#/dashboard";
       return "dashboard";
     }
+    if (hash === "admin" && user?.role !== "admin") {
+      window.location.hash = "#/dashboard";
+      return "dashboard";
+    }
     return routes[hash] ? hash : "dashboard";
   }
 

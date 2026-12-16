@@ -12,6 +12,7 @@ import { renderLoginView } from "./ui/loginView.js";
 import { renderProfileView } from "./ui/profileView.js";
 import { renderDashboardView } from "./ui/dashboardView.js";
 import { renderFriendsView } from "./ui/friendsView.js";
+import { renderAdminView } from "./ui/adminView.js";
 import { showToast } from "./ui/toast.js";
 
 let unsubscribeProfile = null;
@@ -83,15 +84,7 @@ const router = createRouter({
     profile: renderProfileView,
     dashboard: renderDashboardView,
     friends: renderFriendsView,
-    admin(container) {
-      const card = document.createElement("div");
-      card.className = "card";
-      card.innerHTML = `
-        <h2>Panel de administración</h2>
-        <p style="color: var(--text-secondary);">Solo visible para cuentas con rol admin.</p>
-      `;
-      container.appendChild(card);
-    }
+    admin: renderAdminView
   },
   onAfterRender: renderTopbar
 });
