@@ -63,8 +63,7 @@ function renderTopbar() {
 
   const links = [
     { key: "dashboard", label: "Materias", href: "#/dashboard" },
-    { key: "friends", label: "Amigos", href: "#/friends" },
-    { key: "profile", label: "Perfil", href: "#/profile" }
+    { key: "friends", label: "Amigos", href: "#/friends" }
   ];
 
   if (user.role === "admin") {
@@ -88,22 +87,23 @@ function renderTopbar() {
     nav.appendChild(a);
   });
 
-  if (profile) {
-    const userBadge = document.createElement("div");
-    userBadge.className = "topbar-user";
+  const profileLink = document.createElement("a");
+  profileLink.href = "#/profile";
+  profileLink.className = `btn topbar-profile-btn ${activeRoute === "profile" ? "btn-primary" : ""}`;
+  profileLink.title = "Abrir mi perfil y configuración";
 
-    const img = document.createElement("img");
-    img.className = "topbar-avatar";
-    img.src = profile.avatarUrl || DEFAULT_AVATAR;
-    img.alt = profile.displayName || "Avatar";
+  const avatarImg = document.createElement("img");
+  avatarImg.className = "topbar-avatar";
+  avatarImg.src = profile?.avatarUrl || DEFAULT_AVATAR;
+  avatarImg.alt = profile?.displayName || "Perfil";
 
-    const nameSpan = document.createElement("span");
-    nameSpan.style.fontSize = "0.9rem";
-    nameSpan.textContent = profile.displayName || "";
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "topbar-profile-name";
+  nameSpan.textContent =
+    profile?.displayName || (user.email ? user.email.split("@")[0] : "Mi cuenta");
 
-    userBadge.append(img, nameSpan);
-    nav.appendChild(userBadge);
-  }
+  profileLink.append(avatarImg, nameSpan);
+  nav.appendChild(profileLink);
 
   topbar.appendChild(nav);
 }

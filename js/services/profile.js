@@ -50,7 +50,11 @@ export async function ensureUserProfile(firebaseUser, preferredName = "") {
       avatarUrl: DEFAULT_AVATAR,
       theme: {
         themeId: "crema-cuy",
-        customCanvas: ""
+        bgMode: "theme",
+        customCanvas: "",
+        gradientStart: "#0b1020",
+        gradientEnd: "#132a4a",
+        gradientAngle: 135
       },
       stats: {
         completedTasks: 0,
@@ -227,10 +231,56 @@ export function applyStudentTheme(themeConfig = null) {
   const themeId = themeConfig?.themeId || "crema-cuy";
   const preset = STUDENT_THEMES.find((t) => t.id === themeId) || STUDENT_THEMES[0];
   const customHex = isValidHex(themeConfig?.customCanvas) ? themeConfig.customCanvas.trim() : "";
+  const gradStart = isValidHex(themeConfig?.gradientStart) ? themeConfig.gradientStart.trim() : "#0b1020";
+  const gradEnd = isValidHex(themeConfig?.gradientEnd) ? themeConfig.gradientEnd.trim() : "#132a4a";
+  const angle = Number.isFinite(Number(themeConfig?.gradientAngle))
+    ? Math.max(0, Math.min(360, Number(themeConfig.gradientAngle)))
+    : 135;
 
-  if (customHex) {
+  const rawMode = themeConfig?.bgMode;
+  const mode =
+    rawMode === "gradient" || rawMode === "solid" || rawMode === "theme"
+      ? rawMode
+      : customHex
+      ? "solid"
+      : "theme";
+
+  if (mode === "gradient") {
+    const avgLum = (relativeLuminance(gradStart) + relativeLuminance(gradEnd)) / 2;
+    const isDark = avgLum < 0.24;
+    const baseSample = mixHex(gradStart, gradEnd, 0.5);
+    root.style.setProperty("--bg-canvas", baseSample);
+    root.style.setProperty(
+      "--bg-backdrop",
+      `linear-gradient(${angle}deg, ${gradStart} 0%, ${gradEnd} 100%)`
+    );
+    root.style.setProperty(
+      "--bg-surface",
+      isDark ? mixHex(baseSample, "#ffffff", 0.08) : "#ffffff"
+    );
+    root.style.setProperty(
+      "--bg-elevated",
+      isDark ? mixHex(baseSample, "#ffffff", 0.13) : mixHex(baseSample, "#ffffff", 0.68)
+    );
+    root.style.setProperty(
+      "--bg-tint",
+      isDark ? mixHex(baseSample, "#38bdf8", 0.18) : mixHex(baseSample, "#2563eb", 0.12)
+    );
+    root.style.setProperty(
+      "--border-subtle",
+      isDark ? mixHex(baseSample, "#ffffff", 0.22) : mixHex(baseSample, "#1f2937", 0.14)
+    );
+    root.style.setProperty("--text-primary", isDark ? "#f1f5f9" : "#1f2937");
+    root.style.setProperty("--text-secondary", isDark ? "#94a3b8" : "#5c6675");
+    root.style.setProperty("--accent-primary", isDark ? "#60a5fa" : preset.primary);
+    root.style.setProperty("--accent-secondary", isDark ? "#2dd4bf" : preset.secondary);
+    return;
+  }
+
+  if (mode === "solid" && customHex) {
     const isDark = relativeLuminance(customHex) < 0.22;
     root.style.setProperty("--bg-canvas", customHex);
+    root.style.setProperty("--bg-backdrop", customHex);
     root.style.setProperty(
       "--bg-surface",
       isDark ? mixHex(customHex, "#ffffff", 0.08) : "#ffffff"
@@ -255,6 +305,7 @@ export function applyStudentTheme(themeConfig = null) {
   }
 
   root.style.setProperty("--bg-canvas", preset.canvas);
+  root.style.setProperty("--bg-backdrop", preset.canvas);
   root.style.setProperty("--bg-surface", preset.surface);
   root.style.setProperty("--bg-elevated", preset.elevated);
   root.style.setProperty("--bg-tint", preset.tint);

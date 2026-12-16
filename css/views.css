@@ -679,3 +679,27 @@
 #app.is-admin-mode .color-chip-btn {
   border-radius: 2px;
 }
+
+.bg-mode-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.topbar-profile-btn {
+  padding: 0.25rem 0.65rem 0.25rem 0.32rem;
+  border-radius: 999px;
+}
+
+.topbar-profile-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app.is-admin-mode .topbar-profile-btn {
+  border-radius: 2px;
+}

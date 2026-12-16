@@ -1,6 +1,7 @@
 :root {
   /* Tema cálido y amigable para estudiantes (inspirado en v1) */
   --bg-canvas: #f7f4ee;
+  --bg-backdrop: #f7f4ee;
   --bg-surface: #ffffff;
   --bg-elevated: #fdfaf5;
   --bg-tint: #eef5ff;

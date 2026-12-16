@@ -162,6 +162,277 @@ export function renderProfileView(container) {
   rightCard.append(title, form, divider, actionsRow);
 
   grid.append(leftCard, rightCard);
+  const themeCard = document.createElement("div");
+  themeCard.className = "card form-stack";
+  themeCard.style.marginTop = "1rem";
+
+  const themeTitle = document.createElement("h3");
+  themeTitle.style.margin = "0";
+  themeTitle.textContent = "Fondo de la web y estilo";
+
+  const themeDesc = document.createElement("p");
+  themeDesc.className = "field-label";
+  themeDesc.style.margin = "0";
+  themeDesc.textContent = "Personaliza el fondo de toda la página con un tema, un color sólido HEX o un degradado de dos colores.";
+
+  const currentTheme = profile.theme || {};
+  let selectedThemeId = currentTheme.themeId || "crema-cuy";
+  let bgMode =
+    currentTheme.bgMode || (currentTheme.customCanvas ? "solid" : "theme");
+  let customHex = /^#[0-9a-fA-F]{6}$/.test(currentTheme.customCanvas || "")
+    ? currentTheme.customCanvas.trim()
+    : "#f7f4ee";
+  let gradStart = /^#[0-9a-fA-F]{6}$/.test(currentTheme.gradientStart || "")
+    ? currentTheme.gradientStart.trim()
+    : "#0b1020";
+  let gradEnd = /^#[0-9a-fA-F]{6}$/.test(currentTheme.gradientEnd || "")
+    ? currentTheme.gradientEnd.trim()
+    : "#132a4a";
+  let gradAngle = Number.isFinite(Number(currentTheme.gradientAngle))
+    ? Number(currentTheme.gradientAngle)
+    : 135;
+
+  const getCurrentThemePayload = () => ({
+    themeId: selectedThemeId,
+    bgMode,
+    customCanvas: bgMode === "solid" ? customHex : currentTheme.customCanvas || "",
+    gradientStart: gradStart,
+    gradientEnd: gradEnd,
+    gradientAngle: gradAngle
+  });
+
+  const modeSwitcher = document.createElement("div");
+  modeSwitcher.className = "bg-mode-switcher";
+
+  const modes = [
+    { id: "theme", label: "Temas predefinidos" },
+    { id: "solid", label: "Color sólido libre" },
+    { id: "gradient", label: "Degradado libre" }
+  ];
+
+  const modeButtons = new Map();
+  modes.forEach((m) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `btn btn-sm ${bgMode === m.id ? "btn-primary" : ""}`;
+    b.textContent = m.label;
+    b.onclick = () => {
+      bgMode = m.id;
+      syncModeSections();
+      applyStudentTheme(getCurrentThemePayload());
+    };
+    modeButtons.set(m.id, b);
+    modeSwitcher.appendChild(b);
+  });
+
+  const presetsGrid = document.createElement("div");
+  presetsGrid.className = "theme-preset-grid";
+
+  STUDENT_THEMES.forEach((preset) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isActive = bgMode === "theme" && selectedThemeId === preset.id;
+    btn.className = `theme-preset-btn ${isActive ? "is-selected" : ""}`;
+    btn.innerHTML = `
+      <span class="theme-swatch" style="background: ${preset.canvas}; border-color: ${preset.primary};"></span>
+      <span>${preset.label}</span>
+    `;
+    btn.onclick = () => {
+      selectedThemeId = preset.id;
+      bgMode = "theme";
+      syncModeSections();
+      applyStudentTheme(getCurrentThemePayload());
+      renderProfileView((container.innerHTML = "", container));
+    };
+    presetsGrid.appendChild(btn);
+  });
+
+  const solidBox = document.createElement("div");
+  solidBox.className = "custom-color-row";
+
+  const solidLabel = document.createElement("span");
+  solidLabel.className = "field-label";
+  solidLabel.textContent = "Fondo sólido (HEX):";
+
+  const colorPicker = document.createElement("input");
+  colorPicker.type = "color";
+  colorPicker.className = "color-wheel-input";
+  colorPicker.value = customHex;
+
+  const hexInput = document.createElement("input");
+  hexInput.type = "text";
+  hexInput.className = "input hex-text-input";
+  hexInput.maxLength = 7;
+  hexInput.value = customHex.toUpperCase();
+  hexInput.placeholder = "#F7F4EE";
+
+  colorPicker.oninput = () => {
+    bgMode = "solid";
+    customHex = colorPicker.value.toLowerCase();
+    hexInput.value = colorPicker.value.toUpperCase();
+    syncModeSections();
+    applyStudentTheme(getCurrentThemePayload());
+  };
+
+  hexInput.oninput = () => {
+    const clean = hexInput.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
+      bgMode = "solid";
+      customHex = clean.toLowerCase();
+      colorPicker.value = clean;
+      syncModeSections();
+      applyStudentTheme(getCurrentThemePayload());
+    }
+  };
+
+  solidBox.append(solidLabel, colorPicker, hexInput);
+
+  const gradientBox = document.createElement("div");
+  gradientBox.className = "form-stack";
+
+  const gradControls = document.createElement("div");
+  gradControls.className = "custom-color-row";
+
+  const startPicker = document.createElement("input");
+  startPicker.type = "color";
+  startPicker.className = "color-wheel-input";
+  startPicker.value = gradStart;
+
+  const startHex = document.createElement("input");
+  startHex.type = "text";
+  startHex.className = "input hex-text-input";
+  startHex.maxLength = 7;
+  startHex.value = gradStart.toUpperCase();
+
+  const endPicker = document.createElement("input");
+  endPicker.type = "color";
+  endPicker.className = "color-wheel-input";
+  endPicker.value = gradEnd;
+
+  const endHex = document.createElement("input");
+  endHex.type = "text";
+  endHex.className = "input hex-text-input";
+  endHex.maxLength = 7;
+  endHex.value = gradEnd.toUpperCase();
+
+  const angleInput = document.createElement("input");
+  angleInput.type = "number";
+  angleInput.min = "0";
+  angleInput.max = "360";
+  angleInput.className = "input hex-text-input";
+  angleInput.style.maxWidth = "86px";
+  angleInput.value = String(gradAngle);
+  angleInput.title = "Ángulo del degradado (0° a 360°)";
+
+  const angleSuffix = document.createElement("span");
+  angleSuffix.className = "field-label";
+  angleSuffix.textContent = "°";
+
+  const syncGradient = () => {
+    bgMode = "gradient";
+    const s = startHex.value.trim();
+    const e = endHex.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) {
+      gradStart = s.toLowerCase();
+      startPicker.value = s;
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(e)) {
+      gradEnd = e.toLowerCase();
+      endPicker.value = e;
+    }
+    const ang = Number(angleInput.value);
+    if (Number.isFinite(ang)) {
+      gradAngle = Math.max(0, Math.min(360, ang));
+    }
+    syncModeSections();
+    applyStudentTheme(getCurrentThemePayload());
+  };
+
+  startPicker.oninput = () => {
+    startHex.value = startPicker.value.toUpperCase();
+    syncGradient();
+  };
+  endPicker.oninput = () => {
+    endHex.value = endPicker.value.toUpperCase();
+    syncGradient();
+  };
+  startHex.oninput = syncGradient;
+  endHex.oninput = syncGradient;
+  angleInput.oninput = syncGradient;
+
+  gradControls.append(
+    startPicker,
+    startHex,
+    endPicker,
+    endHex,
+    angleInput,
+    angleSuffix
+  );
+  gradientBox.appendChild(gradControls);
+
+  function syncModeSections() {
+    modeButtons.forEach((btn, id) => {
+      btn.classList.toggle("btn-primary", bgMode === id);
+    });
+    presetsGrid.style.display = bgMode === "theme" ? "grid" : "none";
+    solidBox.style.display = bgMode === "solid" ? "flex" : "none";
+    gradientBox.style.display = bgMode === "gradient" ? "flex" : "none";
+  }
+
+  syncModeSections();
+
+  const saveThemeBtn = document.createElement("button");
+  saveThemeBtn.type = "button";
+  saveThemeBtn.className = "btn btn-primary";
+  saveThemeBtn.style.width = "fit-content";
+  saveThemeBtn.textContent = "Guardar fondo y estilo";
+  saveThemeBtn.onclick = async () => {
+    const cleanSolid = hexInput.value.trim();
+    const cleanStart = startHex.value.trim();
+    const cleanEnd = endHex.value.trim();
+
+    if (bgMode === "solid" && !/^#[0-9a-fA-F]{6}$/.test(cleanSolid)) {
+      showToast("Escribe un código HEX válido de 6 dígitos para el fondo sólido.", "warning");
+      return;
+    }
+    if (
+      bgMode === "gradient" &&
+      (!/^#[0-9a-fA-F]{6}$/.test(cleanStart) || !/^#[0-9a-fA-F]{6}$/.test(cleanEnd))
+    ) {
+      showToast("Ambos colores del degradado deben ser HEX válidos (#RRGGBB).", "warning");
+      return;
+    }
+
+    if (bgMode === "solid") customHex = cleanSolid.toLowerCase();
+    if (bgMode === "gradient") {
+      gradStart = cleanStart.toLowerCase();
+      gradEnd = cleanEnd.toLowerCase();
+      gradAngle = Math.max(0, Math.min(360, Number(angleInput.value) || 135));
+    }
+
+    saveThemeBtn.disabled = true;
+    try {
+      const payload = getCurrentThemePayload();
+      await updatePublicProfile(user.uid, { theme: payload });
+      applyStudentTheme(payload);
+      showToast("Fondo de la interfaz guardado", "success");
+    } catch (err) {
+      showToast(err?.message || "No se pudo guardar el fondo", "danger");
+    } finally {
+      saveThemeBtn.disabled = false;
+    }
+  };
+
+  themeCard.append(
+    themeTitle,
+    themeDesc,
+    modeSwitcher,
+    presetsGrid,
+    solidBox,
+    gradientBox,
+    saveThemeBtn
+  );
+
   container.appendChild(grid);
   container.appendChild(themeCard);
 }
