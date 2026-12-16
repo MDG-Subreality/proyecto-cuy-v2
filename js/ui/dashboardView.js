@@ -15,12 +15,13 @@ import {
 } from "../services/study.js";
 import { showToast } from "./toast.js";
 
-const COLOR_OPTIONS = [
-  { label: "Azul", value: "#2f81f7" },
-  { label: "Verde", value: "#2ea043" },
-  { label: "Ámbar", value: "#d29922" },
-  { label: "Coral", value: "#f85149" },
-  { label: "Morado", value: "#a371f7" }
+const PRESET_SUBJECT_COLORS = [
+  { label: "Azul", value: "#2563eb" },
+  { label: "Esmeralda", value: "#16a34a" },
+  { label: "Ámbar", value: "#d97706" },
+  { label: "Coral", value: "#e11d48" },
+  { label: "Morado", value: "#7c3aed" },
+  { label: "Teal", value: "#0d9488" }
 ];
 
 let activeCountdownInterval = null;
@@ -93,34 +94,67 @@ export function renderDashboardView(container) {
   subNameInput.maxLength = 48;
   subNameInput.placeholder = "Ej. Estructura de Datos II";
 
+  const presetChipsRow = document.createElement("div");
+  presetChipsRow.className = "subject-color-presets";
+
+  const subjectColorPicker = document.createElement("input");
+  subjectColorPicker.type = "color";
+  subjectColorPicker.className = "color-wheel-input";
+  subjectColorPicker.value = PRESET_SUBJECT_COLORS[0].value;
+  subjectColorPicker.title = "Elegir color hexadecimal";
+
+  const subjectHexInput = document.createElement("input");
+  subjectHexInput.type = "text";
+  subjectHexInput.className = "input hex-text-input";
+  subjectHexInput.maxLength = 7;
+  subjectHexInput.value = PRESET_SUBJECT_COLORS[0].value;
+  subjectHexInput.placeholder = "#2563EB";
+
+  PRESET_SUBJECT_COLORS.forEach((opt) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "color-chip-btn";
+    chip.title = opt.label;
+    chip.style.backgroundColor = opt.value;
+    chip.onclick = () => {
+      subjectColorPicker.value = opt.value;
+      subjectHexInput.value = opt.value.toUpperCase();
+    };
+    presetChipsRow.appendChild(chip);
+  });
+
+  subjectColorPicker.oninput = () => {
+    subjectHexInput.value = subjectColorPicker.value.toUpperCase();
+  };
+
+  subjectHexInput.oninput = () => {
+    const val = subjectHexInput.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+      subjectColorPicker.value = val;
+    }
+  };
+
   const subRow = document.createElement("div");
   subRow.className = "inline-controls";
-
-  const colorSelect = document.createElement("select");
-  colorSelect.className = "input";
-  colorSelect.style.maxWidth = "130px";
-  COLOR_OPTIONS.forEach((opt) => {
-    const option = document.createElement("option");
-    option.value = opt.value;
-    option.textContent = opt.label;
-    colorSelect.appendChild(option);
-  });
+  subRow.style.flexWrap = "wrap";
 
   const addSubBtn = document.createElement("button");
   addSubBtn.type = "submit";
   addSubBtn.className = "btn btn-primary";
   addSubBtn.textContent = "Agregar materia";
 
-  subRow.append(colorSelect, addSubBtn);
-  subForm.append(subNameInput, subRow);
+  subRow.append(subjectColorPicker, subjectHexInput, addSubBtn);
+  subForm.append(subNameInput, presetChipsRow, subRow);
 
   subForm.onsubmit = async (e) => {
     e.preventDefault();
+    const rawHex = subjectHexInput.value.trim();
+    const finalColor = /^#[0-9a-fA-F]{6}$/.test(rawHex) ? rawHex : subjectColorPicker.value;
     addSubBtn.disabled = true;
     try {
       const created = await createSubject(user.uid, {
         name: subNameInput.value,
-        color: colorSelect.value
+        color: finalColor
       });
       selectedSubjectId = created.id;
       store.setState({ selectedSubjectId: created.id });
@@ -356,6 +390,13 @@ export function renderDashboardView(container) {
         checkbox.checked = Boolean(task.completed);
         checkbox.onchange = async () => {
           checkbox.disabled = true;
+          const willComplete = checkbox.checked;
+          if (willComplete) {
+            row.classList.add("is-done", "is-green-celebrate");
+            checkbox.classList.add("check-pop");
+            summaryCard.classList.add("bar-pulse");
+            subBar.classList.add("bar-pulse");
+          }
           try {
             await toggleTaskCompleted(user.uid, task, tasks);
           } catch (err) {

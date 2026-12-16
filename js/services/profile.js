@@ -48,6 +48,10 @@ export async function ensureUserProfile(firebaseUser, preferredName = "") {
       displayName: fallbackName,
       friendCode: generateFriendCode(firebaseUser.uid),
       avatarUrl: DEFAULT_AVATAR,
+      theme: {
+        themeId: "crema-cuy",
+        customCanvas: ""
+      },
       stats: {
         completedTasks: 0,
         totalTasks: 0,
@@ -130,4 +134,133 @@ export function compressImageToDataUrl(file, maxSize = 160, quality = 0.72) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+export const STUDENT_THEMES = [
+  {
+    id: "crema-cuy",
+    label: "Crema Cuy (Clásico)",
+    canvas: "#f7f4ee",
+    surface: "#ffffff",
+    elevated: "#fdfaf5",
+    tint: "#eef5ff",
+    border: "#e3dcd0",
+    primary: "#2563eb",
+    secondary: "#0d9488"
+  },
+  {
+    id: "menta-estudio",
+    label: "Menta & Brisa",
+    canvas: "#effaf6",
+    surface: "#ffffff",
+    elevated: "#f7fcfa",
+    tint: "#e6f7f2",
+    border: "#cfe7df",
+    primary: "#0f766e",
+    secondary: "#0284c7"
+  },
+  {
+    id: "lavanda-calma",
+    label: "Lavanda Calma",
+    canvas: "#f5f3ff",
+    surface: "#ffffff",
+    elevated: "#faf9ff",
+    tint: "#ede9fe",
+    border: "#ddd6fe",
+    primary: "#6d28d9",
+    secondary: "#0d9488"
+  },
+  {
+    id: "durazno-solar",
+    label: "Durazno Solar",
+    canvas: "#fff7ed",
+    surface: "#ffffff",
+    elevated: "#fffbf5",
+    tint: "#ffedd5",
+    border: "#fed7aa",
+    primary: "#ea580c",
+    secondary: "#2563eb"
+  },
+  {
+    id: "cielo-nube",
+    label: "Cielo Nube",
+    canvas: "#f0f9ff",
+    surface: "#ffffff",
+    elevated: "#f8fcff",
+    tint: "#e0f2fe",
+    border: "#bae6fd",
+    primary: "#0369a1",
+    secondary: "#16a34a"
+  }
+];
+
+function isValidHex(hex) {
+  return typeof hex === "string" && /^#[0-9a-fA-F]{6}$/.test(hex.trim());
+}
+
+function mixHex(hex, targetHex, ratio) {
+  const clean = isValidHex(hex) ? hex.trim() : "#f7f4ee";
+  const a = parseInt(clean.slice(1), 16);
+  const b = parseInt(targetHex.slice(1), 16);
+  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+  const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+  const rr = Math.round(ar + (br - ar) * ratio);
+  const rg = Math.round(ag + (bg - ag) * ratio);
+  const rb = Math.round(ab + (bb - ab) * ratio);
+  return `#${((1 << 24) + (rr << 16) + (rg << 8) + rb).toString(16).slice(1)}`;
+}
+
+function relativeLuminance(hex) {
+  const clean = isValidHex(hex) ? hex.trim() : "#f7f4ee";
+  const n = parseInt(clean.slice(1), 16);
+  const chan = [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * chan[0] + 0.7152 * chan[1] + 0.0722 * chan[2];
+}
+
+export function applyStudentTheme(themeConfig = null) {
+  const root = document.documentElement;
+  if (!root) return;
+
+  const themeId = themeConfig?.themeId || "crema-cuy";
+  const preset = STUDENT_THEMES.find((t) => t.id === themeId) || STUDENT_THEMES[0];
+  const customHex = isValidHex(themeConfig?.customCanvas) ? themeConfig.customCanvas.trim() : "";
+
+  if (customHex) {
+    const isDark = relativeLuminance(customHex) < 0.22;
+    root.style.setProperty("--bg-canvas", customHex);
+    root.style.setProperty(
+      "--bg-surface",
+      isDark ? mixHex(customHex, "#ffffff", 0.08) : "#ffffff"
+    );
+    root.style.setProperty(
+      "--bg-elevated",
+      isDark ? mixHex(customHex, "#ffffff", 0.12) : mixHex(customHex, "#ffffff", 0.65)
+    );
+    root.style.setProperty(
+      "--bg-tint",
+      isDark ? mixHex(customHex, "#38bdf8", 0.16) : mixHex(customHex, "#2563eb", 0.11)
+    );
+    root.style.setProperty(
+      "--border-subtle",
+      isDark ? mixHex(customHex, "#ffffff", 0.2) : mixHex(customHex, "#1f2937", 0.14)
+    );
+    root.style.setProperty("--text-primary", isDark ? "#f1f5f9" : "#1f2937");
+    root.style.setProperty("--text-secondary", isDark ? "#94a3b8" : "#5c6675");
+    root.style.setProperty("--accent-primary", isDark ? "#60a5fa" : preset.primary);
+    root.style.setProperty("--accent-secondary", isDark ? "#2dd4bf" : preset.secondary);
+    return;
+  }
+
+  root.style.setProperty("--bg-canvas", preset.canvas);
+  root.style.setProperty("--bg-surface", preset.surface);
+  root.style.setProperty("--bg-elevated", preset.elevated);
+  root.style.setProperty("--bg-tint", preset.tint);
+  root.style.setProperty("--border-subtle", preset.border);
+  root.style.setProperty("--text-primary", "#1f2937");
+  root.style.setProperty("--text-secondary", "#5c6675");
+  root.style.setProperty("--accent-primary", preset.primary);
+  root.style.setProperty("--accent-secondary", preset.secondary);
 }

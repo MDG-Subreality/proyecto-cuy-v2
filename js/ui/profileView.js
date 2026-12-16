@@ -2,6 +2,8 @@ import { store } from "../store.js";
 import { logoutUser, sendResetEmail } from "../services/auth.js";
 import {
   DEFAULT_AVATAR,
+  STUDENT_THEMES,
+  applyStudentTheme,
   updatePublicProfile,
   compressImageToDataUrl
 } from "../services/profile.js";
@@ -161,4 +163,5 @@ export function renderProfileView(container) {
 
   grid.append(leftCard, rightCard);
   container.appendChild(grid);
+  container.appendChild(themeCard);
 }

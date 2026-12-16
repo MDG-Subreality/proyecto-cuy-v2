@@ -3,7 +3,8 @@ import { subscribeAuth } from "./services/auth.js";
 import {
   DEFAULT_AVATAR,
   ensureUserProfile,
-  subscribeUserProfile
+  subscribeUserProfile,
+  applyStudentTheme
 } from "./services/profile.js";
 import { subscribeStudyData } from "./services/study.js";
 import { subscribeFriendsData } from "./services/friends.js";
@@ -18,12 +19,35 @@ import { showToast } from "./ui/toast.js";
 let unsubscribeProfile = null;
 let unsubscribeStudy = null;
 let unsubscribeFriends = null;
+let knownRequestUids = null;
+
+function playFriendRequestChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.23);
+    setTimeout(() => ctx.close().catch(() => {}), 300);
+  } catch {
+    // Ignorar si el navegador bloquea audio sin gesto previo
+  }
+}
 
 function renderTopbar() {
   const topbar = document.getElementById("topbar");
   if (!topbar) return;
 
-  const { user, profile, activeRoute } = store.getState();
+  const { user, profile, activeRoute, incomingRequests = [] } = store.getState();
   topbar.innerHTML = "";
 
   const brand = document.createElement("strong");
@@ -54,6 +78,12 @@ function renderTopbar() {
     a.textContent = item.label;
     if (activeRoute === item.key) {
       a.classList.add("btn-primary");
+    }
+    if (item.key === "friends" && incomingRequests.length > 0) {
+      const badge = document.createElement("span");
+      badge.className = "nav-req-badge";
+      badge.textContent = String(incomingRequests.length);
+      a.appendChild(badge);
     }
     nav.appendChild(a);
   });
@@ -103,7 +133,10 @@ subscribeAuth(async (firebaseUser) => {
     unsubscribeFriends = null;
   }
 
+  knownRequestUids = null;
+
   if (!firebaseUser) {
+    applyStudentTheme(null);
     store.setState({
       user: null,
       profile: null,
@@ -127,14 +160,17 @@ subscribeAuth(async (firebaseUser) => {
       },
       profile: publicData
     });
+    applyStudentTheme(publicData?.theme || null);
 
     unsubscribeProfile = subscribeUserProfile(firebaseUser.uid, ({ publicData: pub, privateData: priv }) => {
       const current = store.getState();
+      const nextPub = pub || current.profile;
+      applyStudentTheme(nextPub?.theme || null);
       store.setState({
         user: current.user
           ? { ...current.user, role: priv?.role || current.user.role }
           : null,
-        profile: pub || current.profile
+        profile: nextPub
       });
       if (store.getState().activeRoute === "profile" || store.getState().activeRoute === "friends") {
         router.render();
@@ -162,10 +198,25 @@ subscribeAuth(async (firebaseUser) => {
     });
 
     unsubscribeFriends = subscribeFriendsData(firebaseUser.uid, ({ friends, incomingRequests }) => {
+      const currentUids = new Set((incomingRequests || []).map((r) => r.fromUid));
+      if (knownRequestUids === null) {
+        knownRequestUids = currentUids;
+      } else {
+        const brandNew = (incomingRequests || []).filter((r) => !knownRequestUids.has(r.fromUid));
+        brandNew.forEach((req) => {
+          const senderName = req.sender?.displayName || "Un estudiante";
+          const senderCode = req.sender?.friendCode ? ` (${req.sender.friendCode})` : "";
+          showToast(`Nueva solicitud de amistad de ${senderName}${senderCode}`, "info");
+          playFriendRequestChime();
+        });
+        knownRequestUids = currentUids;
+      }
+
       store.setState({
         friends,
         incomingRequests
       });
+      renderTopbar();
       if (store.getState().activeRoute === "friends") {
         router.render();
       }

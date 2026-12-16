@@ -527,3 +527,155 @@
   border-color: rgba(96, 165, 250, 0.35);
   background-color: rgba(30, 58, 138, 0.22);
 }
+
+@keyframes taskGreenFlash {
+  0% {
+    transform: scale(0.99);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+  }
+  50% {
+    transform: scale(1.008);
+    box-shadow: 0 0 0 8px rgba(22, 163, 74, 0.14);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.08);
+  }
+}
+
+@keyframes checkPopBounce {
+  0% { transform: scale(0.8); }
+  55% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+@keyframes progressBarPulse {
+  0% { filter: brightness(1); }
+  45% { filter: brightness(1.22); }
+  100% { filter: brightness(1); }
+}
+
+.task-card.is-done {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: linear-gradient(120deg, rgba(22, 163, 74, 0.14) 0%, rgba(16, 185, 129, 0.08) 100%);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.task-card.is-green-celebrate {
+  animation: taskGreenFlash 0.65s ease;
+}
+
+.task-check input[type="checkbox"].check-pop {
+  animation: checkPopBounce 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bar-pulse .progress-fill,
+.progress-track.bar-pulse .progress-fill {
+  animation: progressBarPulse 0.65s ease;
+}
+
+.nav-req-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 0.32rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: var(--accent-danger);
+  color: #ffffff;
+}
+
+.theme-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 0.55rem;
+}
+
+.theme-preset-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.86rem;
+}
+
+.theme-preset-btn.is-selected {
+  border-color: var(--accent-primary);
+  background-color: var(--bg-tint);
+  font-weight: 600;
+}
+
+.theme-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.custom-color-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.color-wheel-input {
+  width: 44px;
+  height: 36px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  cursor: pointer;
+}
+
+.hex-text-input {
+  max-width: 120px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.subject-color-presets {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.color-chip-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--border-subtle);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease;
+}
+
+.color-chip-btn:hover {
+  transform: scale(1.14);
+}
+
+#app.is-admin-mode .task-card.is-done {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+#app.is-admin-mode .nav-req-badge,
+#app.is-admin-mode .theme-preset-btn,
+#app.is-admin-mode .theme-swatch,
+#app.is-admin-mode .color-wheel-input,
+#app.is-admin-mode .color-chip-btn {
+  border-radius: 2px;
+}
